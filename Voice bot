@@ -6,7 +6,7 @@ import yt_dlp
 import asyncio
 import os
 
-TOKEN = "MTQ3NDExOTc1ODE3Njg1MDA4Mw.GxfpGT.th59NPKL0wldkSbvnNA1e5grapWoZCQntnlVt4"
+TOKEN = "YOUR_BOT_TOKEN"
 
 intents = discord.Intents.all()
 bot = commands.Bot(command_prefix="!", intents=intents)
