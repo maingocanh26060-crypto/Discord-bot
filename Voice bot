@@ -1,0 +1,171 @@
+import discord
+from discord.ext import commands
+from discord import app_commands
+import edge_tts
+import yt_dlp
+import asyncio
+import os
+
+TOKEN = "MTQ3NDExOTc1ODE3Njg1MDA4Mw.GxfpGT.th59NPKL0wldkSbvnNA1e5grapWoZCQntnlVt4"
+
+intents = discord.Intents.all()
+bot = commands.Bot(command_prefix="!", intents=intents)
+
+# ===== Bot Online =====
+@bot.event
+async def on_ready():
+    await bot.tree.sync()
+    print(f"Bot online: {bot.user}")
+
+# ===== Ping =====
+@bot.tree.command(name="ping", description="Kiểm tra bot")
+async def ping(interaction: discord.Interaction):
+    await interaction.response.send_message(f"Pong {round(bot.latency*1000)}ms")
+
+# ===== Join voice =====
+@bot.tree.command(name="join")
+async def join(interaction: discord.Interaction):
+
+    if interaction.user.voice is None:
+        await interaction.response.send_message("Bạn cần vào voice trước")
+        return
+
+    channel = interaction.user.voice.channel
+    await channel.connect()
+
+    await interaction.response.send_message("Gấu trùm đã vào voice")
+
+# ===== Leave voice =====
+@bot.tree.command(name="leave")
+async def leave(interaction: discord.Interaction):
+
+    if interaction.guild.voice_client:
+        await interaction.guild.voice_client.disconnect()
+
+    await interaction.response.send_message("Gấu trùm đã rời voice")
+
+# ===== TTS =====
+@bot.tree.command(name="say")
+async def say(interaction: discord.Interaction, text: str):
+
+    if interaction.user.voice is None:
+        await interaction.response.send_message("Bạn cần vào voice")
+        return
+
+    channel = interaction.user.voice.channel
+
+    if interaction.guild.voice_client is None:
+        vc = await channel.connect()
+    else:
+        vc = interaction.guild.voice_client
+
+    communicate = edge_tts.Communicate(text, "vi-VN-HoaiMyNeural")
+    await communicate.save("tts.mp3")
+
+    vc.play(discord.FFmpegPCMAudio("tts.mp3"))
+
+    while vc.is_playing():
+        await asyncio.sleep(1)
+
+    os.remove("tts.mp3")
+
+    await interaction.response.send_message("Đã nói xong")
+
+# ===== Play music =====
+@bot.tree.command(name="play")
+async def play(interaction: discord.Interaction, search: str):
+
+    if interaction.user.voice is None:
+        await interaction.response.send_message("Bạn cần vào voice")
+        return
+
+    channel = interaction.user.voice.channel
+
+    if interaction.guild.voice_client is None:
+        vc = await channel.connect()
+    else:
+        vc = interaction.guild.voice_client
+
+    ydl_opts = {
+        'format': 'bestaudio',
+        'noplaylist': True
+    }
+
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(f"ytsearch:{search}", download=False)['entries'][0]
+        url = info['url']
+
+    vc.play(discord.FFmpegPCMAudio(url))
+
+    await interaction.response.send_message(f"Đang phát: {info['title']}")
+
+# ===== Stop music =====
+@bot.tree.command(name="stop")
+async def stop(interaction: discord.Interaction):
+
+    vc = interaction.guild.voice_client
+
+    if vc and vc.is_playing():
+        vc.stop()
+
+    await interaction.response.send_message("Đã dừng nhạc")
+
+# ===== Clear =====
+@bot.tree.command(name="clear")
+async def clear(interaction: discord.Interaction, amount: int):
+
+    await interaction.channel.purge(limit=amount)
+    await interaction.response.send_message(f"Đã xóa {amount} tin", ephemeral=True)
+
+# ===== Kick =====
+@bot.tree.command(name="kick")
+async def kick(interaction: discord.Interaction, member: discord.Member):
+
+    await member.kick()
+    await interaction.response.send_message(f"{member} đã bị kick")
+
+# ===== Ban =====
+@bot.tree.command(name="ban")
+async def ban(interaction: discord.Interaction, member: discord.Member):
+
+    await member.ban()
+    await interaction.response.send_message(f"{member} đã bị ban")
+
+# ===== Unban =====
+@bot.tree.command(name="unban")
+async def unban(interaction: discord.Interaction, user_id: str):
+
+    user = await bot.fetch_user(user_id)
+    await interaction.guild.unban(user)
+
+    await interaction.response.send_message(f"Đã unban {user}")
+
+# ===== User info =====
+@bot.tree.command(name="userinfo")
+async def userinfo(interaction: discord.Interaction, member: discord.Member):
+
+    embed = discord.Embed(title="User Info")
+
+    embed.add_field(name="Tên", value=member.name)
+    embed.add_field(name="ID", value=member.id)
+    embed.add_field(name="Ngày tham gia", value=member.joined_at)
+
+    embed.set_thumbnail(url=member.avatar)
+
+    await interaction.response.send_message(embed=embed)
+
+# ===== Server info =====
+@bot.tree.command(name="serverinfo")
+async def serverinfo(interaction: discord.Interaction):
+
+    guild = interaction.guild
+
+    embed = discord.Embed(title="Server Info")
+
+    embed.add_field(name="Tên server", value=guild.name)
+    embed.add_field(name="Thành viên", value=guild.member_count)
+    embed.add_field(name="Owner", value=guild.owner)
+
+    await interaction.response.send_message(embed=embed)
+
+bot.run(MTQ3NDExOTc1ODE3Njg1MDA4Mw.GxfpGT.th59NPKL0wldkSbvnNA1e5grapWoZCQntnlVt4)
